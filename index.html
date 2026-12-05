@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>ComptaSkills — Pilotage pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fffcf0; --surface: #ffffff; --border: #e0d5f5;
+    --accent: #cf54b4; --accent2: #6b02b6; --lavender: #f0e5ff;
+    --green: #2d9e6b; --yellow: #c4950a; --red: #c0392b; --orange: #d4600a;
+    --text: #111111; --text2: #444242; --text3: #888080;
+    --radius: 12px; --radius-sm: 8px;
+    --shadow: 0 1px 4px rgba(107,2,182,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  body { font-family: 'Nunito', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 24px; }
+  button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .logo-block h1 { font-size: 1.4rem; font-weight: 800; color: var(--accent2); letter-spacing: -0.5px; }
+  .logo-block h1 span { color: var(--accent); }
+  .logo-block p { font-size: 0.8rem; color: var(--text3); margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #last-refresh { font-size: 0.75rem; color: var(--text3); }
+  .btn-refresh { background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 8px 16px; font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; gap: 6px; min-height: 40px; }
+  .btn-refresh:hover { opacity: 0.85; }
+  .btn-refresh.loading { opacity: 0.6; pointer-events: none; }
+  .btn-config { background: var(--lavender); color: var(--accent2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 0.85rem; font-weight: 700; min-height: 40px; }
+  .btn-config:hover { border-color: var(--accent); }
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+  .btn-refresh.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  #config-box { background: var(--surface); border: 2px solid var(--accent); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; display: none; box-shadow: 0 4px 16px rgba(207,84,180,0.12); }
+  #config-box.open { display: block; }
+  #config-box h3 { font-size: 1rem; color: var(--accent2); margin-bottom: 8px; }
+  #config-box p { font-size: 0.82rem; color: var(--text2); margin-bottom: 12px; line-height: 1.5; }
+  #config-box label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .4px; margin: 10px 0 4px; }
+  .config-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .config-input { flex: 1; min-width: 240px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.9rem; outline: none; background: #fff; min-height: 42px; }
+  .config-input:focus { border-color: var(--accent); }
+  .btn-save { background: var(--accent2); color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-weight: 700; font-size: 0.85rem; min-height: 42px; }
+  .btn-save:hover { opacity: 0.9; }
+
+  .notice { background: var(--surface); border: 1px dashed var(--accent); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: var(--text2); margin-bottom: 18px; }
+  .notice.err { border-color: var(--red); color: var(--red); }
+
+  .section-label { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .section-label .count { background: var(--lavender); color: var(--accent2); border-radius: 100px; padding: 1px 8px; font-size: 0.72rem; }
+
+  /* Bloc 1 — KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--c, var(--accent)); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi .k-title { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; margin-bottom: 8px; }
+  .kpi .k-value { font-size: 1.8rem; font-weight: 800; line-height: 1.05; color: var(--c, var(--accent2)); font-variant-numeric: tabular-nums; }
+  .kpi .k-sub { font-size: 0.72rem; color: var(--text3); margin-top: 6px; }
+  .bar-track { background: var(--lavender); border-radius: 100px; height: 8px; overflow: hidden; margin-top: 10px; }
+  .bar-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+
+  /* Grille principale */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+  .section-box { background: var(--surface); border-radius: var(--radius); padding: 18px 20px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+
+  /* Badges urgence */
+  .badge { display: inline-block; border-radius: 100px; padding: 2px 9px; font-size: 0.7rem; font-weight: 800; white-space: nowrap; }
+  .b-retard { background: rgba(192,57,43,0.1); color: var(--red); }
+  .b-semaine { background: rgba(212,96,10,0.1); color: var(--orange); }
+  .b-prochaine { background: rgba(45,158,107,0.12); color: var(--green); }
+  .b-tard, .b-sans { background: var(--lavender); color: var(--accent2); }
+
+  /* Bloc 2 — Actions en attente */
+  .act { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--c); margin-bottom: 6px; }
+  .act .a-name { flex: 1; font-size: 0.85rem; font-weight: 700; }
+  .act .a-date { font-size: 0.72rem; color: var(--text3); white-space: nowrap; }
+  .sub-title { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; margin: 12px 0 6px; }
+  .sub-title:first-child { margin-top: 0; }
+
+  /* Bloc 3 — Tâches */
+  .add-form { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; margin-bottom: 14px; }
+  .add-form input { padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; min-height: 42px; font-size: 0.9rem; outline: none; }
+  .add-form input:focus { border-color: var(--accent); }
+  .task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 4px solid var(--c); margin-bottom: 6px; background: var(--surface); }
+  .task:hover { background: rgba(207,84,180,0.04); }
+  .task .t-name { font-size: 0.86rem; font-weight: 700; }
+  .task .t-meta { font-size: 0.72rem; color: var(--text3); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+  .task .t-note { grid-column: 1 / -1; font-size: 0.72rem; color: var(--accent2); font-style: italic; }
+  .task.done .t-name { text-decoration: line-through; color: var(--text3); }
+  .status-select { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 0.75rem; font-weight: 700; outline: none; min-height: 34px; }
+  .status-select:focus { border-color: var(--accent); }
+  .status-select.saving { opacity: 0.5; pointer-events: none; }
+  .status-select[data-val="Fait"] { color: var(--green); border-color: rgba(45,158,107,0.3); }
+  .status-select[data-val="En cours"] { color: var(--yellow); border-color: rgba(196,149,10,0.3); }
+  details > summary { cursor: pointer; font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; font-weight: 800; margin: 12px 0 6px; min-height: 30px; display: flex; align-items: center; gap: 6px; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; font-size: .9rem; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+
+  /* Bloc 4 — Agenda */
+  .seg { display: inline-flex; background: var(--lavender); border-radius: var(--radius-sm); padding: 3px; }
+  .seg button { border: 0; background: none; border-radius: 6px; padding: 5px 12px; font-size: 0.75rem; font-weight: 800; color: var(--accent2); text-transform: none; letter-spacing: 0; min-height: 30px; }
+  .seg button[aria-pressed="true"] { background: var(--accent2); color: #fff; }
+  .day { margin-bottom: 10px; }
+  .day h4 { font-size: 0.78rem; font-weight: 800; color: var(--text2); margin-bottom: 4px; }
+  .day.today h4 { color: var(--accent); }
+  .ev { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent); margin-bottom: 4px; font-size: 0.82rem; }
+  .ev .e-time { font-weight: 800; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  .ev .e-dur { font-size: 0.7rem; color: var(--text3); font-weight: 600; }
+  .ev .e-title { font-weight: 700; }
+  .ev .e-loc { font-size: 0.7rem; color: var(--text3); }
+  .ev.past { opacity: .55; }
+
+  /* Bloc 5 — Mails */
+  .mail { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); border-left: 4px solid var(--border); margin-bottom: 6px; }
+  .mail.unread { border-left-color: var(--accent); background: rgba(207,84,180,0.035); }
+  .mail .m-from { font-size: 0.75rem; color: var(--text2); font-weight: 700; display: flex; gap: 6px; align-items: center; }
+  .mail.unread .m-from::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+  .mail .m-subj { font-size: 0.86rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mail .m-subj a { color: inherit; text-decoration: none; }
+  .mail .m-subj a:hover { color: var(--accent2); text-decoration: underline; }
+  .mail .m-date { font-size: 0.7rem; color: var(--text3); }
+  .m-act { display: flex; gap: 6px; align-items: center; }
+  .m-act select { max-width: 150px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 6px; font-size: 0.75rem; min-height: 34px; }
+  .btn-mini { background: var(--accent2); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 0.75rem; font-weight: 800; min-height: 34px; white-space: nowrap; }
+  .btn-mini:hover { opacity: .88; }
+  .btn-mini:disabled { opacity: .5; }
+
+  .empty-msg { text-align: center; color: var(--text3); font-size: 0.82rem; padding: 16px 0; }
+
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--green); color: var(--green); padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200; box-shadow: 0 4px 16px rgba(0,0,0,0.1); max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #toast.error { border-color: var(--red); color: var(--red); }
+
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .add-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .add-form input:first-child { grid-column: 1 / -1; }
+    .mail { grid-template-columns: minmax(0, 1fr); }
+    .ev { grid-template-columns: 78px minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo-block">
+    <h1>Compta<span>Skills</span></h1>
+    <p>Tableau de bord — Pilotage pro</p>
+  </div>
+  <div class="header-right">
+    <span id="last-refresh">En attente de connexion…</span>
+    <button class="btn-config" id="cfg-btn" aria-expanded="false">⚙️ Connexion</button>
+    <button class="btn-refresh" id="btn-refresh"><span class="spinner"></span>↻ Actualiser</button>
+  </div>
+</header>
+
+<div id="config-box">
+  <h3>🔗 Connecter le Google Sheet « Pilotage pro »</h3>
+  <p>Colle l'URL de l'application Web (Apps Script &gt; Déployer) et ta clé secrète (affichée dans le journal après avoir exécuté <strong>initialiser</strong>). Les deux restent enregistrées sur cet appareil uniquement.</p>
+  <label for="api-url">URL de l'application Web</label>
+  <input type="url" id="api-url" class="config-input" style="width:100%" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+  <label for="api-key">Clé secrète</label>
+  <div class="config-row">
+    <input type="password" id="api-key" class="config-input" placeholder="Clé secrète" autocomplete="off">
+    <button class="btn-save" id="save-cfg">Enregistrer et charger</button>
+  </div>
+</div>
+
+<div class="notice" id="notice" hidden></div>
+
+<!-- Bloc 1 : KPIs -->
+<section aria-labelledby="h-kpi">
+  <h2 class="section-label" id="h-kpi">Indicateurs</h2>
+  <div class="kpis" id="kpis"></div>
+</section>
+
+<div class="grid">
+  <div class="col">
+    <!-- Bloc 2 : Actions en attente -->
+    <section class="section-box" aria-labelledby="h-act">
+      <h2 class="section-label" id="h-act"><span>⚡ Actions en attente</span><span class="count" id="act-count">—</span></h2>
+      <div id="actions"></div>
+    </section>
+
+    <!-- Bloc 3 : Tâches -->
+    <section class="section-box" aria-labelledby="h-tasks">
+      <h2 class="section-label" id="h-tasks"><span>📋 Tâches</span></h2>
+      <form class="add-form" id="add-form" autocomplete="off">
+        <input id="new-task" maxlength="300" placeholder="Nouvelle tâche" aria-label="Nouvelle tâche">
+        <input id="new-deadline" type="date" aria-label="Deadline">
+        <button class="btn-save" type="submit" id="add-btn">Ajouter</button>
+      </form>
+      <div id="tasks"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <!-- Bloc 4 : Agenda -->
+    <section class="section-box" aria-labelledby="h-cal">
+      <h2 class="section-label" id="h-cal"><span>📅 Agenda pro</span>
+        <span class="seg" role="group" aria-label="Semaine" id="cal-seg">
+          <button type="button" data-w="0" aria-pressed="true">Cette semaine</button>
+          <button type="button" data-w="1" aria-pressed="false">Semaine suivante</button>
+        </span></h2>
+      <div id="calendar"></div>
+    </section>
+
+    <!-- Bloc 5 : Mails -->
+    <section class="section-box" aria-labelledby="h-mail">
+      <h2 class="section-label" id="h-mail"><span>✉️ Mails à traiter</span><span class="count" id="mail-count">—</span></h2>
+      <div id="mails"></div>
+    </section>
+  </div>
+</div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const KEY_URL = "pilotagepro_api_url", KEY_CLE = "pilotagepro_cle";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e){ return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const apiUrl = () => store.get(KEY_URL), cle = () => store.get(KEY_CLE);
+let data = null, calWeek = 0;
+
+let tt; function toast(msg, err){ const t=$("toast"); t.textContent=msg; t.className="show"+(err?" error":""); clearTimeout(tt); tt=setTimeout(()=>t.className="",2800); }
+function notice(msg, err){ const n=$("notice"); if(!msg){ n.hidden=true; return; } n.textContent=msg; n.className="notice"+(err?" err":""); n.hidden=false; }
+
+/* ---------- Dates ---------- */
+const pad = n => String(n).padStart(2,"0");
+const isoDay = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parseLocal = s => { const [d,t] = s.split("T"); const [y,m,j] = d.split("-").map(Number); const [h,mi] = (t||"00:00").split(":").map(Number); return new Date(y,m-1,j,h,mi); };
+const frShort = iso => iso ? parseLocal(iso).toLocaleDateString("fr-FR",{day:"numeric",month:"short"}) : "";
+function lundi(offsetWeeks){ const n=new Date(); const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)+7*offsetWeeks); return d; }
+const euro = v => (v===undefined||v===null||isNaN(v)) ? "—" : Number(v).toLocaleString("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits: Number(v)%1 ? 2 : 0});
+const nb = v => (v===undefined||v===null||isNaN(v)) ? "—" : Number(v).toLocaleString("fr-FR");
+
+/* ---------- Urgence ---------- */
+const URG = {
+  "En retard": {cls:"b-retard", c:"var(--red)", label:"En retard"},
+  "Cette semaine": {cls:"b-semaine", c:"var(--orange)", label:"Cette semaine"},
+  "Semaine prochaine": {cls:"b-prochaine", c:"var(--green)", label:"Semaine prochaine"},
+  "Plus tard": {cls:"b-tard", c:"var(--accent)", label:"Plus tard"},
+  "Sans date": {cls:"b-sans", c:"var(--border)", label:"Sans date"},
+  "Fait": {cls:"b-prochaine", c:"var(--border)", label:"Fait"}
+};
+const urg = t => URG[t.semaine] || URG["Sans date"];
+function joursRetard(iso){ if(!iso) return 0; const n=new Date(); const t=new Date(n.getFullYear(),n.getMonth(),n.getDate()); return Math.round((t-parseLocal(iso))/864e5); }
+
+/* ---------- Données d'exemple ---------- */
+function demo(){
+  const d = o => { const x=new Date(); x.setDate(x.getDate()+o); return isoDay(x); };
+  const wd = o => { const x=lundi(0); x.setDate(x.getDate()+o); return isoDay(x); };
+  const n = new Date(); const tday = isoDay(n);
+  return { ok:true, demo:true, maj:"",
+    kpis:{ ca_7j:347, ca_mois:1240, objectif_mensuel:3000, nb_eleves:42, taux_completion:38.5, abonnes_instagram:1180, source_ca:"manuel", dates:{} },
+    taches:[
+      {ligne:2,tache:"Relancer les inscrits du webinaire",statut:"À faire",deadline:d(-3),semaine:"En retard",notes:""},
+      {ligne:3,tache:"Tourner la vidéo du module 2",statut:"En cours",deadline:d(0),semaine:"Cette semaine",notes:"Script prêt"},
+      {ligne:4,tache:"Préparer le post Instagram du lundi",statut:"À faire",deadline:d(0),semaine:"Cette semaine",notes:""},
+      {ligne:5,tache:"Mettre à jour la page de vente",statut:"À faire",deadline:wd(9),semaine:"Semaine prochaine",notes:""},
+      {ligne:6,tache:"Bilan go / no-go formation complète",statut:"À faire",deadline:wd(20),semaine:"Plus tard",notes:""},
+      {ligne:7,tache:"Envoyer l'e-book aux bêta-lecteurs",statut:"Fait",deadline:d(-1),semaine:"Fait",notes:""}],
+    calendar_events:[
+      {titre:"Formation logiciel — client",debut:wd(1)+"T09:00",fin:wd(1)+"T12:00",journee:false,duree_min:180,lieu:"Visio"},
+      {titre:"Live Instagram",debut:wd(3)+"T18:30",fin:wd(3)+"T19:00",journee:false,duree_min:30,lieu:""},
+      {titre:"Point comptable mensuel",debut:wd(8)+"T14:00",fin:wd(8)+"T15:00",journee:false,duree_min:60,lieu:""}],
+    mails:[
+      {threadId:"a",objet:"Question sur le module 3",expediteur:"Élève exemple",date:tday+"T10:12",nonLu:true,lien:"#"},
+      {threadId:"b",objet:"Votre facture Systeme.io",expediteur:"Systeme.io",date:tday+"T08:40",nonLu:false,lien:"#"}],
+    dossiers:["Clients","Élèves","Factures"] };
+}
+
+/* ---------- Réseau ---------- */
+async function post(body){
+  const r = await fetch(apiUrl(), {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(Object.assign({cle:cle()}, body))});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Erreur serveur");
+  return j;
+}
+
+async function load(){
+  const btn=$("btn-refresh"); btn.classList.add("loading");
+  notice("");
+  if (!apiUrl() || !cle()){
+    data = demo(); render();
+    notice("Données d'exemple. Clique sur « ⚙️ Connexion » et colle l'URL de ton Apps Script et ta clé secrète.");
+    $("last-refresh").textContent = "Données d'exemple";
+    btn.classList.remove("loading"); return;
+  }
+  try {
+    const url = apiUrl() + (apiUrl().includes("?")?"&":"?") + "cle=" + encodeURIComponent(cle());
+    const r = await fetch(url); const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "Réponse invalide");
+    data = j; render();
+    if (j.erreurs && j.erreurs.length) notice("Une partie des données n'a pas pu être lue : " + j.erreurs.join(" · "), true);
+    $("last-refresh").textContent = "Mis à jour à " + (j.maj ? j.maj.slice(11,16) : "");
+  } catch(e){
+    if (!data){ data = demo(); render(); }
+    notice("Connexion impossible (" + e.message + "). Vérifie l'URL, la clé, et que le déploiement est accessible à « Tout le monde ».", true);
+  }
+  btn.classList.remove("loading");
+}
+
+/* ---------- Rendu ---------- */
+function render(){ renderKpis(); renderActions(); renderTasks(); renderCal(); renderMails(); }
+
+function renderKpis(){
+  const k = data.kpis || {}, dt = k.dates || {};
+  const src = k.source_ca === "systeme" ? "Ventes Systeme.io en direct" : (dt.ca_7j ? "Saisi le " + frShort(dt.ca_7j) : "À saisir dans l'onglet KPIs");
+  const obj = Number(k.objectif_mensuel);
+  const pct = obj > 0 && !isNaN(k.ca_mois) ? Math.min(100, Math.round(k.ca_mois / obj * 100)) : null;
+  const verif = k.ventes_a_verifier ? ` · ${k.ventes_a_verifier} vente(s) à vérifier` : "";
+  const since = key => dt[key] ? "Saisi le " + frShort(dt[key]) : "À saisir dans l'onglet KPIs";
+  $("kpis").innerHTML = `
+    <div class="kpi" style="--c:var(--accent)"><div class="k-title">CA 7 jours glissants</div><div class="k-value">${euro(k.ca_7j)}</div><div class="k-sub">${esc(src)}${esc(verif)}</div></div>
+    <div class="kpi" style="--c:var(--accent2)"><div class="k-title">CA du mois</div><div class="k-value">${euro(k.ca_mois)}</div>
+      ${pct!==null ? `<div class="bar-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Objectif mensuel"><div class="bar-fill" style="width:${pct}%"></div></div><div class="k-sub">${pct} % de l'objectif (${euro(obj)})</div>` : `<div class="k-sub">Pas d'objectif mensuel défini</div>`}</div>
+    <div class="kpi" style="--c:var(--green)"><div class="k-title">Élèves</div><div class="k-value">${nb(k.nb_eleves)}</div><div class="k-sub">${esc(since("nb_eleves"))}</div></div>
+    <div class="kpi" style="--c:var(--yellow)"><div class="k-title">Taux de complétion</div><div class="k-value">${k.taux_completion===undefined ? "—" : nb(k.taux_completion)+" %"}</div><div class="k-sub">${esc(since("taux_completion"))}</div></div>
+    <div class="kpi" style="--c:var(--orange)"><div class="k-title">Abonnés Instagram</div><div class="k-value">${nb(k.abonnes_instagram)}</div><div class="k-sub">${esc(since("abonnes_instagram"))}</div></div>`;
+}
+
+const ouvertes = () => (data.taches||[]).filter(t => t.statut !== "Fait");
+const byDeadline = (a,b) => (a.deadline||"9999").localeCompare(b.deadline||"9999");
+
+function renderActions(){
+  const L = ouvertes().sort(byDeadline);
+  const ret = L.filter(t=>t.semaine==="En retard"), sem = L.filter(t=>t.semaine==="Cette semaine");
+  $("act-count").textContent = ret.length + sem.length;
+  const row = t => { const u=urg(t); const j = t.semaine==="En retard" ? joursRetard(t.deadline) : 0;
+    return `<div class="act" style="--c:${u.c}"><span class="a-name">${esc(t.tache)}</span><span class="a-date">${esc(frShort(t.deadline))}</span><span class="badge ${u.cls}">${j?`+${j} j`:esc(u.label)}</span></div>`; };
+  let h = "";
+  if (ret.length) h += `<div class="sub-title">En retard (${ret.length})</div>` + ret.map(row).join("");
+  if (sem.length) h += `<div class="sub-title">Cette semaine (${sem.length})</div>` + sem.map(row).join("");
+  $("actions").innerHTML = h || `<div class="empty-msg">Rien en retard ni prévu cette semaine. Regarde la semaine prochaine pour t'avancer.</div>`;
+}
+
+function renderTasks(){
+  const L = ouvertes().sort(byDeadline);
+  const fait = (data.taches||[]).filter(t=>t.statut==="Fait");
+  const row = t => { const u=urg(t);
+    const opts = ["À faire","En cours","Fait"].map(s=>`<option${s===t.statut?" selected":""}>${s}</option>`).join("");
+    return `<div class="task${t.statut==="Fait"?" done":""}" style="--c:${u.c}">
+      <div><div class="t-name">${esc(t.tache)}</div><div class="t-meta">${t.deadline?`<span>📅 ${esc(frShort(t.deadline))}</span>`:""}<span class="badge ${u.cls}">${esc(u.label)}</span></div></div>
+      <select class="status-select" data-l="${Number(t.ligne)}" data-val="${esc(t.statut)}" aria-label="Statut de ${esc(t.tache)}" ${data.demo?"disabled":""}>${opts}</select>
+      ${t.notes?`<div class="t-note">${esc(t.notes)}</div>`:""}</div>`; };
+  const grp = (titre, arr) => arr.length ? `<div class="sub-title">${titre} (${arr.length})</div>` + arr.map(row).join("") : "";
+  let h = grp("En retard", L.filter(t=>t.semaine==="En retard"))
+        + grp("Cette semaine", L.filter(t=>t.semaine==="Cette semaine"))
+        + grp("Semaine prochaine — pour s'avancer", L.filter(t=>t.semaine==="Semaine prochaine"));
+  const plus = L.filter(t=>t.semaine==="Plus tard" || t.semaine==="Sans date");
+  if (plus.length) h += `<details><summary>Plus tard et sans date (${plus.length})</summary>${plus.map(row).join("")}</details>`;
+  if (fait.length) h += `<details><summary>Faites (${fait.length})</summary>${fait.map(row).join("")}</details>`;
+  $("tasks").innerHTML = h || `<div class="empty-msg">Aucune tâche. Ajoute-en une ci-dessus.</div>`;
+}
+
+function renderCal(){
+  document.querySelectorAll("#cal-seg button").forEach(b=>b.setAttribute("aria-pressed", String(Number(b.dataset.w)===calWeek)));
+  const start = lundi(calWeek), now = new Date(), todayIso = isoDay(now);
+  const ev = (data.calendar_events||[]);
+  let h = "";
+  for (let i=0;i<7;i++){
+    const d = new Date(start); d.setDate(start.getDate()+i); const iso = isoDay(d);
+    const list = ev.filter(e => e.journee ? (e.debut.slice(0,10) <= iso && iso < e.fin.slice(0,10)) : e.debut.slice(0,10)===iso)
+                   .sort((a,b)=>(b.journee-a.journee) || a.debut.localeCompare(b.debut));
+    if (!list.length) continue;
+    let label = d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"}); label = label.charAt(0).toUpperCase()+label.slice(1);
+    h += `<div class="day${iso===todayIso?" today":""}"><h4>${esc(label)}${iso===todayIso?" · aujourd'hui":""}</h4>` + list.map(e=>{
+      const past = !e.journee && parseLocal(e.fin) < now;
+      const dur = e.duree_min >= 60 ? Math.floor(e.duree_min/60)+" h"+(e.duree_min%60?" "+pad(e.duree_min%60):"") : e.duree_min+" min";
+      return `<div class="ev${past?" past":""}"><div><div class="e-time">${e.journee?"Journée":esc(e.debut.slice(11,16))}</div>${e.journee?"":`<div class="e-dur">${esc(dur)}</div>`}</div>
+        <div><div class="e-title">${esc(e.titre)}</div>${e.lieu?`<div class="e-loc">📍 ${esc(e.lieu)}</div>`:""}</div></div>`; }).join("") + `</div>`;
+  }
+  $("calendar").innerHTML = h || `<div class="empty-msg">Aucun événement ${calWeek? "la semaine suivante" : "cette semaine"}.</div>`;
+}
+
+function renderMails(){
+  const M = data.mails || [], D = data.dossiers || [];
+  $("mail-count").textContent = M.length;
+  const opts = `<option value="">Archiver sans dossier</option>` + D.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+  $("mails").innerHTML = M.length ? M.map(m=>{
+    const dt = parseLocal(m.date), auj = isoDay(new Date())===m.date.slice(0,10);
+    const when = auj ? m.date.slice(11,16) : dt.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
+    return `<div class="mail${m.nonLu?" unread":""}">
+      <div><div class="m-from">${esc(m.expediteur)}</div>
+        <div class="m-subj"><a href="${esc(m.lien)}" target="_blank" rel="noopener">${esc(m.objet)}</a></div>
+        <div class="m-date">${esc(when)}${m.nb>1?` · ${m.nb} messages`:""}</div></div>
+      <div class="m-act"><select aria-label="Dossier pour ${esc(m.objet)}" data-t="${esc(m.threadId)}" ${data.demo?"disabled":""}>${opts}</select>
+        <button class="btn-mini" data-ranger="${esc(m.threadId)}" ${data.demo?"disabled":""}>Traité</button></div></div>`;
+  }).join("") : `<div class="empty-msg">Boîte de réception vide. 🎉</div>`;
+}
+
+/* ---------- Actions ---------- */
+$("add-form").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const tache = $("new-task").value.trim(), deadline = $("new-deadline").value;
+  if (!tache) { toast("Écris d'abord la tâche", true); return; }
+  if (data && data.demo) { toast("Connecte d'abord ton Google Sheet", true); return; }
+  $("add-btn").disabled = true;
+  try { await post({action:"addTache", tache, deadline}); $("new-task").value=""; $("new-deadline").value=""; toast("Tâche ajoutée"); load(); }
+  catch(err){ toast("Erreur : " + err.message, true); }
+  $("add-btn").disabled = false;
+});
+
+$("tasks").addEventListener("change", async e=>{
+  const s = e.target.closest(".status-select"); if (!s) return;
+  s.classList.add("saving");
+  try { await post({action:"statutTache", ligne:Number(s.dataset.l), statut:s.value}); toast("Statut enregistré"); load(); }
+  catch(err){ s.classList.remove("saving"); toast("Erreur : statut non enregistré", true); }
+});
+
+$("mails").addEventListener("click", async e=>{
+  const b = e.target.closest("[data-ranger]"); if (!b) return;
+  const id = b.dataset.ranger, sel = document.querySelector(`select[data-t="${CSS.escape(id)}"]`);
+  const dossier = sel ? sel.value : "";
+  b.disabled = true; b.textContent = "…";
+  try {
+    await post({action:"rangerMail", threadId:id, dossier});
+    data.mails = data.mails.filter(m=>m.threadId!==id); renderMails();
+    toast(dossier ? "Rangé dans « " + dossier + " »" : "Archivé");
+  } catch(err){ b.disabled=false; b.textContent="Traité"; toast("Erreur : " + err.message, true); }
+});
+
+$("cal-seg").addEventListener("click", e=>{ const b=e.target.closest("[data-w]"); if(!b) return; calWeek=Number(b.dataset.w); renderCal(); });
+
+$("cfg-btn").addEventListener("click", ()=>{ const c=$("config-box"), o=!c.classList.contains("open"); c.classList.toggle("open",o); $("cfg-btn").setAttribute("aria-expanded",String(o)); $("api-url").value=apiUrl(); $("api-key").value=cle(); });
+$("save-cfg").addEventListener("click", ()=>{
+  const u = $("api-url").value.trim(), k = $("api-key").value.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { toast("Colle une URL Google Apps Script (…/exec)", true); return; }
+  if (!k) { toast("Colle ta clé secrète", true); return; }
+  store.set(KEY_URL,u); store.set(KEY_CLE,k); $("config-box").classList.remove("open"); toast("Connexion enregistrée"); load();
+});
+$("btn-refresh").addEventListener("click", load);
+
+load();
+}
+</script>
+</body>
+</html>
