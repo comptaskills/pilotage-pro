@@ -64,6 +64,19 @@
   .bar-track { background: var(--lavender); border-radius: 100px; height: 8px; overflow: hidden; margin-top: 10px; }
   .bar-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
 
+
+  /* Navigation entre tableaux de bord */
+  .nav-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .tile { display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--c, var(--accent2)); border-radius: var(--radius); padding: 14px 18px; box-shadow: var(--shadow); position: relative; transition: border-color .2s, transform .15s, box-shadow .2s; }
+  .tile:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(207,84,180,0.15); }
+  .tile .t-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .tile .t-title { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; }
+  .tile .t-pct { font-size: 1.5rem; font-weight: 800; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  .tile .t-sub { font-size: 0.72rem; color: var(--text3); margin-top: 6px; padding-right: 18px; }
+  .tile .t-sub b { color: var(--red); }
+  .tile .t-arrow { position: absolute; right: 14px; bottom: 10px; font-size: 1.1rem; color: var(--text3); }
+  .tile:hover .t-arrow { color: var(--accent); }
+
   /* Grille principale */
   .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 20px; }
@@ -178,6 +191,11 @@
 
 <div class="notice" id="notice" hidden></div>
 
+<!-- Navigation : autres tableaux de bord -->
+<nav aria-label="Autres tableaux de bord">
+  <div class="nav-tiles" id="nav-tiles"></div>
+</nav>
+
 <!-- Bloc 1 : KPIs -->
 <section aria-labelledby="h-kpi">
   <h2 class="section-label" id="h-kpi">Indicateurs</h2>
@@ -279,7 +297,8 @@ function demo(){
     mails:[
       {threadId:"a",objet:"Question sur le module 3",expediteur:"Élève exemple",date:tday+"T10:12",nonLu:true,lien:"#"},
       {threadId:"b",objet:"Votre facture Systeme.io",expediteur:"Systeme.io",date:tday+"T08:40",nonLu:false,lien:"#"}],
-    dossiers:["Clients","Élèves","Factures"] };
+    dossiers:["Clients","Élèves","Factures"],
+    lancement:{pct:34,total:62,termine:21,enCours:9,bloque:1,retard:4} };
 }
 
 /* ---------- Réseau ---------- */
@@ -313,8 +332,26 @@ async function load(){
   btn.classList.remove("loading");
 }
 
+/* ---------- Tuiles de navigation ----------
+   Pour ajouter un tableau de bord : une ligne de plus ici. "data" = clé renvoyée par le script (facultatif). */
+const TABLEAUX = [
+  { titre: "🚀 Lancement Passerelle Cabinet", url: "https://comptaskills.github.io/lancement/", data: "lancement", c: "var(--accent)" }
+];
+
+function renderNav(){
+  $("nav-tiles").innerHTML = TABLEAUX.map(t => {
+    const d = t.data ? data[t.data] : null;
+    const pct = d && typeof d.pct === "number" ? d.pct : null;
+    const sub = d ? `${d.termine} terminée${d.termine>1?"s":""} sur ${d.total}${d.enCours?` · ${d.enCours} en cours`:""}${d.retard?` · <b>${d.retard} en retard</b>`:""}` : "Ouvrir le tableau de bord";
+    return `<a class="tile" href="${esc(t.url)}" style="--c:${t.c}">
+      <div class="t-head"><span class="t-title">${esc(t.titre)}</span>${pct!==null?`<span class="t-pct">${pct}%</span>`:""}</div>
+      ${pct!==null?`<div class="bar-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement"><div class="bar-fill" style="width:${pct}%"></div></div>`:""}
+      <div class="t-sub">${sub}</div><span class="t-arrow" aria-hidden="true">›</span></a>`;
+  }).join("");
+}
+
 /* ---------- Rendu ---------- */
-function render(){ renderKpis(); renderActions(); renderTasks(); renderCal(); renderMails(); }
+function render(){ renderNav(); renderKpis(); renderActions(); renderTasks(); renderCal(); renderMails(); }
 
 function renderKpis(){
   const k = data.kpis || {}, dt = k.dates || {};
