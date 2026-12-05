@@ -297,8 +297,7 @@ function demo(){
     mails:[
       {threadId:"a",objet:"Question sur le module 3",expediteur:"Élève exemple",date:tday+"T10:12",nonLu:true,lien:"#"},
       {threadId:"b",objet:"Votre facture Systeme.io",expediteur:"Systeme.io",date:tday+"T08:40",nonLu:false,lien:"#"}],
-    dossiers:["Clients","Élèves","Factures"],
-    lancement:{pct:34,total:62,termine:21,enCours:9,bloque:1,retard:4} };
+    dossiers:["Clients","Élèves","Factures"] };
 }
 
 /* ---------- Réseau ---------- */
@@ -313,7 +312,7 @@ async function load(){
   const btn=$("btn-refresh"); btn.classList.add("loading");
   notice("");
   if (!apiUrl() || !cle()){
-    data = demo(); render();
+    data = demo(); render(); chargerLancementSecours();
     notice("Données d'exemple. Clique sur « ⚙️ Connexion » et colle l'URL de ton Apps Script et ta clé secrète.");
     $("last-refresh").textContent = "Données d'exemple";
     btn.classList.remove("loading"); return;
@@ -323,10 +322,12 @@ async function load(){
     const r = await fetch(url); const j = await r.json();
     if (!j.ok) throw new Error(j.error || "Réponse invalide");
     data = j; render();
+    if (!j.lancement || typeof j.lancement.pct !== "number") chargerLancementSecours();
     if (j.erreurs && j.erreurs.length) notice("Une partie des données n'a pas pu être lue : " + j.erreurs.join(" · "), true);
     $("last-refresh").textContent = "Mis à jour à " + (j.maj ? j.maj.slice(11,16) : "");
   } catch(e){
     if (!data){ data = demo(); render(); }
+    chargerLancementSecours();
     notice("Connexion impossible (" + e.message + "). Vérifie l'URL, la clé, et que le déploiement est accessible à « Tout le monde ».", true);
   }
   btn.classList.remove("loading");
@@ -338,14 +339,47 @@ const TABLEAUX = [
   { titre: "🚀 Lancement Passerelle Cabinet", url: "https://comptaskills.github.io/lancement/", data: "lancement", c: "var(--accent)" }
 ];
 
+// Secours : si le script ne renvoie pas l'avancement (ancienne version déployée, autorisation manquante),
+// on lit directement l'API du tableau Lancement. Son URL est déjà enregistrée sur cet appareil par la page lancement
+// (même site comptaskills.github.io), sinon on peut la coller dans ⚙️ Connexion.
+const KEY_LANC = "comptaskills_api_url";
+let lancSecours = null, lancEtat = "";
+async function chargerLancementSecours(){
+  const url = store.get(KEY_LANC);
+  if (!url) { lancEtat = "url"; renderNav(); return; }
+  try {
+    const rows = await (await fetch(url)).json();
+    if (!Array.isArray(rows)) throw new Error("format");
+    const auj = new Date(); auj.setHours(0,0,0,0);
+    const c = {total:0, termine:0, enCours:0, bloque:0, retard:0};
+    rows.forEach(r => {
+      const t = String(r["Tâche"]||"").trim(); if (!t || t==="—") return;
+      const st = String(r["Statut"]||"À faire").trim(); c.total++;
+      if (st==="Terminé") { c.termine++; return; }
+      if (st==="En cours") c.enCours++;
+      if (st==="Bloqué") c.bloque++;
+      const m = String(r["Deadline"]||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/) || String(r["Deadline"]||"").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) { const d = m[1].length===4 ? new Date(+m[1],+m[2]-1,+m[3]) : new Date(+m[3],+m[2]-1,+m[1]); if (d<auj) c.retard++; }
+    });
+    c.pct = c.total ? Math.round(c.termine/c.total*100) : 0;
+    lancSecours = c; lancEtat = "";
+  } catch(e){ lancEtat = "erreur"; }
+  renderNav();
+}
+
 function renderNav(){
   $("nav-tiles").innerHTML = TABLEAUX.map(t => {
-    const d = t.data ? data[t.data] : null;
+    let d = t.data ? data[t.data] : null;
+    if (t.data === "lancement" && (!d || typeof d.pct !== "number")) d = lancSecours;
     const pct = d && typeof d.pct === "number" ? d.pct : null;
-    const sub = d ? `${d.termine} terminée${d.termine>1?"s":""} sur ${d.total}${d.enCours?` · ${d.enCours} en cours`:""}${d.retard?` · <b>${d.retard} en retard</b>`:""}` : "Ouvrir le tableau de bord";
+    let sub;
+    if (d) sub = `${d.termine} terminée${d.termine>1?"s":""} sur ${d.total}${d.enCours?` · ${d.enCours} en cours`:""}${d.retard?` · <b>${d.retard} en retard</b>`:""}`;
+    else if (lancEtat === "url") sub = "Avancement indisponible : ouvre une fois le tableau Lancement sur cet appareil, puis Actualiser.";
+    else if (lancEtat === "erreur") sub = "Avancement indisponible pour le moment (connexion au Sheet Lancement).";
+    else sub = "Chargement de l'avancement…";
     return `<a class="tile" href="${esc(t.url)}" style="--c:${t.c}">
-      <div class="t-head"><span class="t-title">${esc(t.titre)}</span>${pct!==null?`<span class="t-pct">${pct}%</span>`:""}</div>
-      ${pct!==null?`<div class="bar-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement"><div class="bar-fill" style="width:${pct}%"></div></div>`:""}
+      <div class="t-head"><span class="t-title">${esc(t.titre)}</span><span class="t-pct">${pct!==null?pct+"%":"—"}</span></div>
+      <div class="bar-track" role="progressbar" aria-valuenow="${pct||0}" aria-valuemin="0" aria-valuemax="100" aria-label="Avancement du lancement"><div class="bar-fill" style="width:${pct||0}%"></div></div>
       <div class="t-sub">${sub}</div><span class="t-arrow" aria-hidden="true">›</span></a>`;
   }).join("");
 }
