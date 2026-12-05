@@ -93,6 +93,11 @@
   .act { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--c); margin-bottom: 6px; }
   .act .a-name { flex: 1; font-size: 0.85rem; font-weight: 700; }
   .act .a-date { font-size: 0.72rem; color: var(--text3); white-space: nowrap; }
+  .act .a-tags { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: 8px; vertical-align: middle; }
+  .src-tag { font-size: 0.66rem; font-weight: 800; color: var(--accent2); background: var(--lavender); border-radius: 100px; padding: 1px 8px; text-decoration: none; white-space: nowrap; }
+  .src-tag:hover { background: var(--accent); color: #fff; }
+  .a-stat { font-size: 0.66rem; font-weight: 800; color: var(--yellow); white-space: nowrap; }
+  .a-stat.bl { color: var(--red); }
   .sub-title { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; margin: 12px 0 6px; }
   .sub-title:first-child { margin-top: 0; }
 
@@ -375,7 +380,7 @@ async function chargerLancementSecours(){
     const rows = await (await fetch(url)).json();
     if (!Array.isArray(rows)) throw new Error("format");
     const auj = new Date(); auj.setHours(0,0,0,0);
-    const c = {total:0, termine:0, enCours:0, bloque:0, retard:0};
+    const c = {total:0, termine:0, enCours:0, bloque:0, retard:0, taches:[]};
     rows.forEach(r => {
       const t = String(r["Tâche"]||"").trim(); if (!t || t==="—") return;
       const st = String(r["Statut"]||"À faire").trim(); c.total++;
@@ -383,12 +388,16 @@ async function chargerLancementSecours(){
       if (st==="En cours") c.enCours++;
       if (st==="Bloqué") c.bloque++;
       const m = String(r["Deadline"]||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/) || String(r["Deadline"]||"").match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) { const d = m[1].length===4 ? new Date(+m[1],+m[2]-1,+m[3]) : new Date(+m[3],+m[2]-1,+m[1]); if (d<auj) c.retard++; }
+      if (m) { const d = m[1].length===4 ? new Date(+m[1],+m[2]-1,+m[3]) : new Date(+m[3],+m[2]-1,+m[1]);
+        const jours = Math.floor((d-auj)/864e5); if (jours<0) c.retard++;
+        if (jours <= 7) c.taches.push({tache:t, statut:st, deadline:isoDay(d), jours, groupe: jours<0?"retard":"7j",
+          categorie:String(r["Catégorie"]||""), responsable:String(r["Responsable"]||""), critique:String(r["Critique"]||"").trim().toUpperCase()==="OUI"}); }
     });
+    c.taches.sort((a,b)=>a.deadline.localeCompare(b.deadline));
     c.pct = c.total ? Math.round(c.termine/c.total*100) : 0;
     lancSecours = c; lancEtat = "";
   } catch(e){ lancEtat = "erreur"; }
-  renderNav();
+  renderNav(); renderActions();
 }
 
 function renderNav(){
@@ -430,16 +439,32 @@ function renderKpis(){
 const ouvertes = () => (data.taches||[]).filter(t => t.statut !== "Fait");
 const byDeadline = (a,b) => (a.deadline||"9999").localeCompare(b.deadline||"9999");
 
+function lancementData(){ const d = data.lancement; return (d && typeof d.pct==="number") ? d : lancSecours; }
+
 function renderActions(){
-  const L = ouvertes().sort(byDeadline);
-  const ret = L.filter(t=>t.semaine==="En retard"), sem = L.filter(t=>t.semaine==="Cette semaine");
-  $("act-count").textContent = ret.length + sem.length;
-  const row = t => { const u=urg(t); const j = t.semaine==="En retard" ? joursRetard(t.deadline) : 0;
-    return `<div class="act" style="--c:${u.c}"><span class="a-name">${esc(t.tache)}</span><span class="a-date">${esc(frShort(t.deadline))}</span><span class="badge ${u.cls}">${j?`+${j} j`:esc(u.label)}</span></div>`; };
+  const now = new Date(), auj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const jours = iso => iso ? Math.floor((parseLocal(iso) - auj)/864e5) : null;
+  // Pilotage : non faites, en retard ou échéance dans les 7 jours
+  const P = ouvertes().map(t => ({src:"pilotage", tache:t.tache, deadline:t.deadline, jours:jours(t.deadline), statut:t.statut}))
+                      .filter(t => t.jours !== null && t.jours <= 7);
+  // Lancement : tâches non terminées remontées par le script (ou la lecture de secours)
+  const ld = lancementData();
+  const L = (ld && ld.taches ? ld.taches : []).map(t => Object.assign({src:"lancement"}, t));
+  const all = P.concat(L).sort((a,b)=> a.deadline.localeCompare(b.deadline));
+  const ret = all.filter(t=>t.jours<0), sept = all.filter(t=>t.jours>=0);
+  $("act-count").textContent = all.length;
+  const row = t => {
+    const late = t.jours < 0, c = late ? "var(--red)" : (t.jours <= 2 ? "var(--orange)" : "var(--yellow)");
+    const badge = late ? `<span class="badge b-retard">+${-t.jours} j</span>` : `<span class="badge b-semaine">${t.jours===0?"Aujourd'hui":t.jours===1?"Demain":"J-"+t.jours}</span>`;
+    const tag = t.src==="lancement" ? `<a class="src-tag" href="https://comptaskills.github.io/lancement/" title="Ouvrir le tableau de bord Lancement">🚀 Lancement</a>` : "";
+    const crit = t.critique ? `<span class="badge b-retard" title="Tâche critique">Critique</span>` : "";
+    const stat = t.statut==="En cours" ? `<span class="a-stat">en cours</span>` : t.statut==="Bloqué" ? `<span class="a-stat bl">bloquée</span>` : "";
+    return `<div class="act" style="--c:${c}"><span class="a-name">${esc(t.tache)}<span class="a-tags">${tag}${stat}${crit}</span></span><span class="a-date">${esc(frShort(t.deadline))}</span>${badge}</div>`; };
   let h = "";
   if (ret.length) h += `<div class="sub-title">En retard (${ret.length})</div>` + ret.map(row).join("");
-  if (sem.length) h += `<div class="sub-title">Cette semaine (${sem.length})</div>` + sem.map(row).join("");
-  $("actions").innerHTML = h || `<div class="empty-msg">Rien en retard ni prévu cette semaine. Regarde la semaine prochaine pour t'avancer.</div>`;
+  if (sept.length) h += `<div class="sub-title">Dans les 7 jours (${sept.length})</div>` + sept.map(row).join("");
+  if (!ld && lancEtat) h += `<p class="cal-hint">Tâches du lancement indisponibles pour le moment.</p>`;
+  $("actions").innerHTML = h || `<div class="empty-msg">Rien en retard ni à échéance dans les 7 jours. Regarde la semaine prochaine pour t'avancer.</div>`;
 }
 
 function renderTasks(){
