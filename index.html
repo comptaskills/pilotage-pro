@@ -61,6 +61,22 @@
   .kpi .k-title { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; margin-bottom: 8px; }
   .kpi .k-value { font-size: 1.8rem; font-weight: 800; line-height: 1.05; color: var(--c, var(--accent2)); font-variant-numeric: tabular-nums; }
   .kpi .k-sub { font-size: 0.72rem; color: var(--text3); margin-top: 6px; }
+  /* Bloc Instagram : même tuile que le centre de contrôle */
+  .insta { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 24px; }
+  .insta .compte-titre { font-weight: 800; color: var(--accent2); }
+  .insta .periode { font-size: 0.78rem; color: var(--text3); margin: 2px 0 10px; }
+  .chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .chiffre { background: var(--lavender); border-radius: 14px; padding: 12px; }
+  .chiffre .valeur { font-size: 1.6rem; font-weight: 800; color: var(--accent2); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .chiffre .valeur.manque { font-size: 1rem; color: var(--text3); padding: 6px 0 2px; }
+  .chiffre .libelle { font-size: 0.85rem; color: var(--text2); }
+  .chiffre .avant { font-size: 0.75rem; color: var(--text3); margin-top: 2px; }
+  .evo { display: inline-block; margin-top: 4px; font-size: 0.8rem; font-weight: 800; border-radius: 999px; padding: 1px 8px; }
+  .evo.haut { background: #e4fecd; color: #2f6b12; }
+  .evo.bas { background: #ffe1e1; color: #b3261e; }
+  .evo.neutre { background: #f1eef5; color: var(--text3); }
+  .insta .notes { margin: 10px 0 0 18px; font-size: 0.78rem; color: var(--text2); line-height: 1.5; }
+  .insta .lien-centre { display: inline-block; margin-top: 10px; font-size: 0.82rem; font-weight: 700; color: var(--accent2); }
   .bar-track { background: var(--lavender); border-radius: 100px; height: 8px; overflow: hidden; margin-top: 10px; }
   .bar-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
 
@@ -225,6 +241,12 @@
   <div class="kpis" id="kpis"></div>
 </section>
 
+<!-- Bloc Instagram : la même tuile que le centre de contrôle (onglet « Chiffres », mis à jour chaque matin vers 6h) -->
+<section aria-labelledby="h-insta">
+  <h2 class="section-label" id="h-insta">📸 Instagram · mes chiffres de la semaine</h2>
+  <div class="insta" id="insta"></div>
+</section>
+
 <div class="grid">
   <div class="col">
     <!-- Bloc 2 : Actions en attente -->
@@ -308,6 +330,8 @@ function demo(){
   const n = new Date(); const tday = isoDay(n);
   return { ok:true, demo:true, maj:"",
     kpis:{ ca_7j:347, ca_mois:1240, objectif_mensuel:3000, nb_eleves:42, taux_completion:38.5, abonnes_instagram:1180, source_ca:"manuel", dates:{} },
+    instagram:{ maj:"", abonnes:1180, lien:"", comptes:[{ compte:"Instagram (exemple)", periode:"7 derniers jours", comparaison:"les 7 jours d'avant",
+      indicateurs:[{libelle:"Vues",valeur:1432,precedent:724},{libelle:"Commentaires",valeur:12,precedent:23},{libelle:"Enregistrements",valeur:0,precedent:0}], notes:[] }] },
     taches:[
       {ligne:2,tache:"Relancer les inscrits du webinaire",statut:"À faire",deadline:d(-3),semaine:"En retard",notes:""},
       {ligne:3,tache:"Tourner la vidéo du module 2",statut:"En cours",deadline:d(0),semaine:"Cette semaine",notes:"Script prêt"},
@@ -418,7 +442,28 @@ function renderNav(){
 }
 
 /* ---------- Rendu ---------- */
-function render(){ renderNav(); renderKpis(); renderActions(); renderTasks(); renderCal(); renderMails(); }
+function render(){ renderNav(); renderKpis(); renderInsta(); renderActions(); renderTasks(); renderCal(); renderMails(); }
+
+function renderInsta(){
+  const I = data.instagram;
+  const z = $("insta");
+  if (!I || !(I.comptes||[]).length) { z.innerHTML = `<div class="k-sub">${I ? "Pas encore de chiffres : ils arrivent chaque matin vers 6h." : "Chiffres Instagram indisponibles pour le moment (connexion au centre de contrôle)."}</div>`; return; }
+  const ecart = (v, p) => {
+    if (v === null || p === null) return `<span class="evo neutre">pas de comparaison</span>`;
+    if (v === p) return `<span class="evo neutre">= stable</span>`;
+    if (p === 0) return `<span class="evo haut">▲ nouveau</span>`;
+    const pct = Math.round((v - p) / p * 100);
+    return v > p ? `<span class="evo haut">▲ +${nb(pct)} %</span>` : `<span class="evo bas">▼ ${nb(pct)} %</span>`;
+  };
+  const tuile = i => { const manque = i.valeur === null;
+    return `<div class="chiffre"><div class="valeur ${manque?"manque":""}">${manque?"—":nb(i.valeur)}</div><div class="libelle">${esc(i.libelle)}</div>
+      ${manque?"":ecart(i.valeur, i.precedent)}${manque||i.precedent===null?"":`<div class="avant">avant : ${nb(i.precedent)}</div>`}</div>`; };
+  z.innerHTML = I.comptes.map(c => `<div class="compte-titre">${esc(c.compte)}</div>
+    <div class="periode">${esc(c.periode)}${c.comparaison?" · comparé à "+esc(c.comparaison):""}</div>
+    <div class="chiffres">${(c.indicateurs||[]).map(tuile).join("")}</div>
+    ${(c.notes||[]).length?`<ul class="notes">${c.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}`).join("")
+    + (I.lien ? `<a class="lien-centre" href="${esc(I.lien)}" target="_blank" rel="noopener">Ouvrir mon centre de contrôle ›</a>` : "");
+}
 
 function renderKpis(){
   const k = data.kpis || {}, dt = k.dates || {};
@@ -427,13 +472,17 @@ function renderKpis(){
   const pct = obj > 0 && !isNaN(k.ca_mois) ? Math.min(100, Math.round(k.ca_mois / obj * 100)) : null;
   const verif = k.ventes_a_verifier ? ` · ${k.ventes_a_verifier} vente(s) à vérifier` : "";
   const since = key => dt[key] ? "Saisi le " + frShort(dt[key]) : "À saisir dans l'onglet KPIs";
+  const ig = data.instagram || {};
+  const auto = k.abonnes_instagram === undefined && typeof ig.abonnes === "number";
+  const abo = auto ? ig.abonnes : k.abonnes_instagram;
+  const aboSub = auto ? "D'après Zernio" + (ig.maj ? ", le " + frShort(ig.maj) : "") : since("abonnes_instagram");
   $("kpis").innerHTML = `
     <div class="kpi" style="--c:var(--accent)"><div class="k-title">CA 7 jours glissants</div><div class="k-value">${euro(k.ca_7j)}</div><div class="k-sub">${esc(src)}${esc(verif)}</div></div>
     <div class="kpi" style="--c:var(--accent2)"><div class="k-title">CA du mois</div><div class="k-value">${euro(k.ca_mois)}</div>
       ${pct!==null ? `<div class="bar-track" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Objectif mensuel"><div class="bar-fill" style="width:${pct}%"></div></div><div class="k-sub">${pct} % de l'objectif (${euro(obj)})</div>` : `<div class="k-sub">Pas d'objectif mensuel défini</div>`}</div>
     <div class="kpi" style="--c:var(--green)"><div class="k-title">Élèves</div><div class="k-value">${nb(k.nb_eleves)}</div><div class="k-sub">${esc(since("nb_eleves"))}</div></div>
     <div class="kpi" style="--c:var(--yellow)"><div class="k-title">Taux de complétion</div><div class="k-value">${k.taux_completion===undefined ? "—" : nb(k.taux_completion)+" %"}</div><div class="k-sub">${esc(since("taux_completion"))}</div></div>
-    <div class="kpi" style="--c:var(--orange)"><div class="k-title">Abonnés Instagram</div><div class="k-value">${nb(k.abonnes_instagram)}</div><div class="k-sub">${esc(since("abonnes_instagram"))}</div></div>`;
+    <div class="kpi" style="--c:var(--orange)"><div class="k-title">Abonnés Instagram</div><div class="k-value">${nb(abo)}</div><div class="k-sub">${esc(aboSub)}</div></div>`;
 }
 
 const ouvertes = () => (data.taches||[]).filter(t => t.statut !== "Fait");
